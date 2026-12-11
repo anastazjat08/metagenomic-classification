@@ -1,0 +1,11 @@
+# Python cache
+__pycache__/
+*.pyc
+
+# Input data
+assignment_metagenomics/
+*.fasta
+*.fasta.gz
+test0/
+train0/
+*.tsv
