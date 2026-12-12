@@ -1,7 +1,8 @@
-from sketching import get_hash, fraq_minhash_sketch, bottom_minhash_sketch
+from sketching import get_hash, fraq_minhash_sketch
 import argparse as ap
 import csv
 import os
+import numpy as np
 
 from time import perf_counter
 import tracemalloc
@@ -9,10 +10,13 @@ import tracemalloc
 # Parameters
 # TODO: searching of the best
 k = 21
-s = 10 # set for Fraq minhash
+s = 100 # set for Fraq minhash
 
 def read_data(train_file, test_file):
-
+    '''
+    FASTA paths in the TSV files are relative to the folder of the TSV file,
+    so the program can be run from any folder.
+    '''
     train_dir = os.path.dirname(train_file)
     test_dir = os.path.dirname(test_file)
 
@@ -38,33 +42,31 @@ def read_data(train_file, test_file):
 
 
 def sketches(training, testing):
-    
+
     # Build one sketch per city
     city_sketches = {} # city:sketch
     for fasta, city in training.items():
         hashes = get_hash(fasta, k)
         sketch = fraq_minhash_sketch(hashes, s)
-        #sketch = bottom_minhash_sketch(hashes, s)
 
         if city not in city_sketches:
             city_sketches[city] = sketch
         else:
-            city_sketches[city].update(sketch) # merge sketches for the same city
+            city_sketches[city] = np.union1d(city_sketches[city], sketch) # merge sketches for the same city
 
     # Building testing sketches
     testing_sketches = {} # fasta:sketch
     for fasta, path in testing.items():
         hashes = get_hash(path, k)
         sketch = fraq_minhash_sketch(hashes, s)
-        #sketch = bottom_minhash_sketch(hashes, s)
         testing_sketches[fasta] = sketch
 
     return city_sketches, testing_sketches
 
 
 def jaccard_similarity(sketch1, sketch2):
-    intersection = len(sketch1.intersection(sketch2))
-    union = len(sketch1.union(sketch2))
+    intersection = np.intersect1d(sketch1, sketch2, assume_unique=True).size
+    union = sketch1.size + sketch2.size - intersection
     return intersection / union if union != 0 else 0
 
 
@@ -76,7 +78,7 @@ def sim_and_claassify(testing_sketches, city_sketches):
 
         cities_similarity = {}
 
-        # Variant A: compare to the merged city sketch
+        # Compare to the merged city sketch
         for city, city_sketch in city_sketches.items():
             similarity = jaccard_similarity(test_sketch, city_sketch)
             cities_similarity[city] = similarity
@@ -93,9 +95,12 @@ def save_results(results, cities, output_file):
 
         for fasta, cities_sim in results:
             values = [cities_sim[city] for city in cities]
+
+            # Normalization
             total = sum(values)
             if total > 0:
-                values = [v / total for v in values]
+                values = [v/total for v in values]
+
             writer.writerow([fasta] + values)
 
 def main():
@@ -118,8 +123,6 @@ def main():
     # Save results
     cities = sorted(set(training.values()))
     save_results(results, cities, args.output)
-            
-
 
 
 if __name__ == "__main__":
@@ -143,5 +146,3 @@ if __name__ == "__main__":
 #     print(f"Runtime: {runtime:.3f} s")
 #     print(f"Runtime: {runtime / 60:.3f} min")
 #     print(f"Peak memory: {peak / 1024**2:.3f} MiB")
-
-    

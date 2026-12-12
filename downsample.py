@@ -58,7 +58,7 @@ def downsampled_sketch(sample, ratio, rng):
     chosen = np.zeros(n_reads, dtype=bool)
     chosen[rng.choice(n_reads, size=round(ratio * n_reads), replace=False)] = True
 
-    return set(hashes[chosen[read_ids]].tolist())
+    return np.unique(hashes[chosen[read_ids]]) # sketch as a sorted array of unique hashes
 
 def merge_city_sketches(training, training_sketches):
     '''
@@ -70,9 +70,9 @@ def merge_city_sketches(training, training_sketches):
         sketch = training_sketches[fasta]
 
         if city not in city_sketches:
-            city_sketches[city] = set(sketch) # copy, so the training sketch is not changed
+            city_sketches[city] = sketch
         else:
-            city_sketches[city].update(sketch) # merge sketches for the same city
+            city_sketches[city] = np.union1d(city_sketches[city], sketch) # merge sketches for the same city
 
     return city_sketches
 
@@ -159,8 +159,8 @@ def main():
         testing_hashes[fasta] = fraq_minhash_read_hashes(path, k, s)
 
     # Full sketches (all reads)
-    training_sketches = {fasta: set(h.tolist()) for fasta, (_, _, h) in training_hashes.items()}
-    testing_sketches = {fasta: set(h.tolist()) for fasta, (_, _, h) in testing_hashes.items()}
+    training_sketches = {fasta: np.unique(h) for fasta, (_, _, h) in training_hashes.items()}
+    testing_sketches = {fasta: np.unique(h) for fasta, (_, _, h) in testing_hashes.items()}
 
     # Experiments
     results = [] # (experiment, ratio, rep, auc)
