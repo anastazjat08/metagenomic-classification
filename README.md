@@ -125,10 +125,10 @@ To measure the runtime and peak memory usage of the entire pipeline on Linux:
 - [x] Training and testing sketch generation
 - [x] Correctness testing
 - [x] Runtime and memory benchmarking
-- [ ] Sketch similarity calculation
-- [ ] Sample classification
-- [ ] Output TSV generation
-- [ ] AUC-ROC evaluation
+- [x] Sketch similarity calculation
+- [x] Sample classification
+- [x] Output TSV generation
+- [x] AUC-ROC evaluation
 - [ ] Parameter optimization
 
 **The project is currently under development. The sketching pipeline is implemented, while the classification and output generation steps are not yet available.**
