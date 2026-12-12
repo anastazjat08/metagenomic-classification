@@ -10,13 +10,10 @@ import tracemalloc
 # Parameters
 # TODO: searching of the best
 k = 21
-s = 100 # set for Fraq minhash
+s = 1000 # set for Fraq minhash
 
 def read_data(train_file, test_file):
-    '''
-    FASTA paths in the TSV files are relative to the folder of the TSV file,
-    so the program can be run from any folder.
-    '''
+
     train_dir = os.path.dirname(train_file)
     test_dir = os.path.dirname(test_file)
 
