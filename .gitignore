@@ -9,3 +9,6 @@ assignment_metagenomics/
 test0/
 train0/
 *.tsv
+
+#Scripts
+evaluate.py

@@ -1,5 +1,6 @@
 import gzip
 import mmh3
+import numpy as np
 import heapq
 
 """
@@ -63,23 +64,23 @@ def fraq_minhash_sketch(hashes, s):
     for h in hashes:
         if h <= threshold:
             sketch.add(h)
-    return sketch
+    return np.fromiter(sketch, dtype=np.uint64)
 
-def bottom_minhash_sketch(hashes, s):
-    '''
-    Get a minhash sketch by retaining the s samllest hashes
-    using max heap data structure
-    '''
-    heap = []
-    sketch = set()
+# def bottom_minhash_sketch(hashes, s):
+#     '''
+#     Get a minhash sketch by retaining the s samllest hashes
+#     using max heap data structure
+#     '''
+#     heap = []
+#     sketch = set()
 
-    for h in hashes:
-        if len(heap) < s:
-            if h not in sketch:
-                heapq.heappush(heap, -h)
-                sketch.add(h)
-        elif h < -heap[0] and h not in sketch:
-            removed = -heapq.heapreplace(heap, -h)
-            sketch.remove(removed)
-            sketch.add(h)
-    return sketch
+#     for h in hashes:
+#         if len(heap) < s:
+#             if h not in sketch:
+#                 heapq.heappush(heap, -h)
+#                 sketch.add(h)
+#         elif h < -heap[0] and h not in sketch:
+#             removed = -heapq.heapreplace(heap, -h)
+#             sketch.remove(removed)
+#             sketch.add(h)
+#     return sketch

@@ -1,6 +1,7 @@
-from sketching import get_hash, fraq_minhash_sketch, bottom_minhash_sketch
+from sketching import get_hash, fraq_minhash_sketch
 import argparse as ap
 import csv
+import numpy as np
 
 from time import perf_counter
 import tracemalloc
@@ -8,11 +9,11 @@ import tracemalloc
 # Parameters
 # TODO: searching of the best
 k = 21
-s = 1000 # set for Fraq minhash
+s = 100 # set for Fraq minhash
 
 def jaccard_similarity(sketch1, sketch2):
-    intersection = len(sketch1.intersection(sketch2))
-    union = len(sketch1.union(sketch2))
+    intersection = np.intersect1d(sketch1, sketch2, assume_unique=True).size
+    union = sketch1.size + sketch2.size - intersection
     return intersection / union if union != 0 else 0
 
 def main():
@@ -52,45 +53,26 @@ def main():
         if city not in city_sketches:
             city_sketches[city] = sketch
         else:
-            city_sketches[city].update(sketch) # merge sketches for the same city
+            city_sketches[city] = np.union1d(city_sketches[city], sketch) # merge sketches for the same city
 
-    # Building testing sketches
-    testing_sketches = {} # fasta:sketch
-    for fasta in testing:
-        hashes = get_hash(fasta, k)
-        sketch = fraq_minhash_sketch(hashes, s)
-        #sketch = bottom_minhash_sketch(hashes, s)
-        testing_sketches[fasta] = sketch
+    # Building testing sketches and classifying one by one
+    with open(args.output, "w", newline="") as f:
+        writer = csv.writer(f, delimiter="\t")
+        writer.writerow(["fasta_file"] + list(city_sketches.keys()))
 
-    # Similarity calculation and classification
-    results = [] # (fasta, {city: similarity})
+        for fasta in testing:
+            hashes = get_hash(fasta, k)
+            test_sketch = fraq_minhash_sketch(hashes, s)
 
-    for test_fasta, test_sketch in testing_sketches.items():
+            values = [jaccard_similarity(test_sketch, city_sketches[city])
+                      for city in city_sketches.keys()]
 
-        cities_similarity = {}
-
-        # Variant A: compare to the merged city sketch
-        for city, city_sketch in city_sketches.items():
-            similarity = jaccard_similarity(test_sketch, city_sketch)
-            cities_similarity[city] = similarity
-
-        results.append((test_fasta, cities_similarity))
-
-    # Write results to output file
-    cities = sorted(set(training.values()))
-    with open(args.output, "w", newline='') as f:
-        writer = csv.writer(f, delimiter='\t')
-        writer.writerow(["fasta_file"] + cities)
-
-        for fasta, cities_sim in results:
-            values = [cities_sim[city] for city in cities]
+            # Normalization
             total = sum(values)
             if total > 0:
-                values = [v / total for v in values]
+                values = [v/total for v in values]
+
             writer.writerow([fasta] + values)
-            
-
-
 
 if __name__ == "__main__":
     main()
