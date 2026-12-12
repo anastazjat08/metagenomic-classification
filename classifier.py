@@ -7,17 +7,13 @@ import tracemalloc
 
 # Parameters
 # TODO: searching of the best
-k = 30
-s = 1000 # now it is set for Fraq minhash
+k = 21
+s = 1000 # set for Fraq minhash
 
 def jaccard_similarity(sketch1, sketch2):
     intersection = len(sketch1.intersection(sketch2))
     union = len(sketch1.union(sketch2))
     return intersection / union if union != 0 else 0
-
-def cointainment_coefficient(sketch1, sketch2):
-    intersection = len(sketch1.intersection(sketch2))
-    return intersection / len(sketch1) if len(sketch1) != 0 else 0
 
 def main():
     parser = ap.ArgumentParser(description="Classifier for metagenomic data based on sketches")
@@ -45,20 +41,25 @@ def main():
         for row in reader:
             testing.append(row[0])
 
-    # Building training sketches
-    training_sketches = {} # fasta:sketch
-    for fasta, _ in training.items():
+
+    # Build one sketch per city
+    city_sketches = {} # city:sketch
+    for fasta, city in training.items():
         hashes = get_hash(fasta, k)
-        #sketch = fraq_minhash_sketch(hashes, s)
-        sketch = bottom_minhash_sketch(hashes, s)
-        training_sketches[fasta] = sketch
+        sketch = fraq_minhash_sketch(hashes, s)
+        #sketch = bottom_minhash_sketch(hashes, s)
+
+        if city not in city_sketches:
+            city_sketches[city] = sketch
+        else:
+            city_sketches[city].update(sketch) # merge sketches for the same city
 
     # Building testing sketches
     testing_sketches = {} # fasta:sketch
     for fasta in testing:
         hashes = get_hash(fasta, k)
-        #sketch = fraq_minhash_sketch(hashes, s)
-        sketch = bottom_minhash_sketch(hashes, s)
+        sketch = fraq_minhash_sketch(hashes, s)
+        #sketch = bottom_minhash_sketch(hashes, s)
         testing_sketches[fasta] = sketch
 
     # Similarity calculation and classification
@@ -68,15 +69,10 @@ def main():
 
         cities_similarity = {}
 
-        for train_fasta, train_sketch in training_sketches.items():
-            similarity = jaccard_similarity(test_sketch, train_sketch)
-            #similarity = cointainment_coefficient(test_sketch, train_sketch)
-
-            city = training[train_fasta]
-            if city not in cities_similarity:
-                cities_similarity[city] = similarity
-            else:
-                cities_similarity[city] = max(cities_similarity[city], similarity) # keep the best similarity for each city
+        # Variant A: compare to the merged city sketch
+        for city, city_sketch in city_sketches.items():
+            similarity = jaccard_similarity(test_sketch, city_sketch)
+            cities_similarity[city] = similarity
 
         results.append((test_fasta, cities_similarity))
 
@@ -87,8 +83,11 @@ def main():
         writer.writerow(["fasta_file"] + cities)
 
         for fasta, cities_sim in results:
-            row = [fasta] + [cities_sim[city] for city in cities]
-            writer.writerow(row)
+            values = [cities_sim[city] for city in cities]
+            total = sum(values)
+            if total > 0:
+                values = [v / total for v in values]
+            writer.writerow([fasta] + values)
             
 
 
