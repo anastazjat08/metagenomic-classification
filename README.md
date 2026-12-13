@@ -50,8 +50,7 @@ Each sample is processed independently using the following steps:
 1. Stream sequencing reads from a gzipped FASTA file.
 2. Extract canonical k-mers to ensure strand-independent representation.
 3. Generate unsigned 64-bit hashes using MurmurHash3.
-4. Select hash values using one of two sketching approaches:
-   - **Bottom MinHash** – retain the `s` smallest unique hashes using a max-heap.
+4. Select hash values using:
    - **FracMinHash** – retain approximately `1/s` of the distinct hashes using a fixed threshold.
 
 The current FASTA parser assumes that each sequencing read is stored on a single line.
