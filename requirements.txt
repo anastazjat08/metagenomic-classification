@@ -1,1 +1,4 @@
 mmh3
+pandas
+matplotlib
+scikit-learn
