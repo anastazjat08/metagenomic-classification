@@ -12,8 +12,6 @@ def benchmark(fasta, k, s, method):
 
     if method == "frac":
         sketch = fraq_minhash_sketch(hashes, s)
-    elif method == "bottom":
-        sketch = bottom_minhash_sketch(hashes, s)
     else:
         raise ValueError("Unknown sketching method")
 
@@ -29,8 +27,6 @@ def benchmark(fasta, k, s, method):
 
     if method == "frac":
         sketch = fraq_minhash_sketch(hashes, s)
-    else:
-        sketch = bottom_minhash_sketch(hashes, s)
 
     current, peak = tracemalloc.get_traced_memory()
     tracemalloc.stop()
@@ -52,4 +48,3 @@ if __name__ == "__main__":
     fasta = "./assignment_metagenomics/train0/SRR27257341_1.fasta.gz"
 
     benchmark(fasta, k=21, s=1000, method="frac")
-    benchmark(fasta, k=21, s=1000, method="bottom")

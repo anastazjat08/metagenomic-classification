@@ -13,6 +13,7 @@ The aim of the project is to classify metagenomic samples according to their geo
 | `test_sketching.py` | Correctness tests for sketching functions. |
 | `benchmark_sketching.py` | Runtime and memory usage benchmarks. |
 | `requirements.txt` | Required Python libraries. |
+| `downsample.py` | Evaluation of classifier performance on downsampled training and testing data. |
 
 ## Installation
 
@@ -25,7 +26,7 @@ pip install -r requirements.txt
 Alternatively:
 
 ```bash
-pip install mmh3
+pip install mmh3 pandas numpy scikit-learn matplotlib
 ```
 
 ## Usage
@@ -62,22 +63,24 @@ The sketching parameters can currently be modified in `classifier.py`:
 | Parameter | Default | Description |
 |---|---:|---|
 | `k` | 21 | K-mer length. |
-| `s` | 1000 | Sketch size for Bottom MinHash or scaling factor for FracMinHash. |
+| `s` | 1000 | FracMinHash scaling factor. |
 
-FracMinHash is currently used as the default sketching method.
+FracMinHash retains approximately 1/s of the distinct hash values.
 
-## Data structures for classification
+## Classification
 
-The main pipeline generates the following structures:
+For each city, sketches of all corresponding training samples are merged
+into a single reference sketch using the union of hash values.
 
-- `training` – dictionary mapping FASTA file paths to class labels.
-- `testing` – list of testing FASTA file paths.
-- `training_sketches` – dictionary mapping training FASTA file paths to sketches.
-- `testing_sketches` – dictionary mapping testing FASTA file paths to sketches.
+Each testing sample is processed independently and compared against
+all city sketches using Jaccard similarity.
 
-Sketches are generated using Python sets to eliminate duplicate hashes. For memory-efficient storage, they can be converted into sorted NumPy arrays of type `uint64`.
+The similarity scores are normalized so that they sum to 1
+if at least one similarity score is non-zero.
 
-These structures will be used in the subsequent similarity-based classification step.
+Classification performance is evaluated using macro-averaged AUC-ROC.
+
+Sketches are stored as NumPy arrays of unique unsigned 64-bit integers.
 
 ## Correctness testing
 
@@ -92,7 +95,6 @@ The tests cover:
 - Canonical k-mer extraction.
 - Reverse complement invariance.
 - Hashing determinism and range.
-- Bottom MinHash correctness.
 - FracMinHash correctness.
 - Input order invariance.
 - Edge cases.
@@ -114,21 +116,43 @@ To measure the runtime and peak memory usage of the entire pipeline on Linux:
 ```bash
 /usr/bin/time -v python3 classifier.py training_data.tsv testing_data.tsv output.tsv
 ```
+## Additional experiments – Downsampling
 
-## Current implementation status
+Two additional experiments were implemented to investigate the impact
+of sequencing depth on classification performance:
 
-- [x] FASTA parsing
-- [x] Canonical k-mer extraction
-- [x] 64-bit hashing
-- [x] Bottom MinHash
-- [x] FracMinHash
-- [x] Training and testing sketch generation
-- [x] Correctness testing
-- [x] Runtime and memory benchmarking
-- [x] Sketch similarity calculation
-- [x] Sample classification
-- [x] Output TSV generation
-- [x] AUC-ROC evaluation
-- [ ] Parameter optimization
+- **Training data downsampling** - reduce the number of reads used
+  to build city sketches while keeping the testing data unchanged.
+- **Testing data downsampling** - reduce the number of reads used
+  to build individual testing sketches while keeping the training
+  data unchanged.
 
-**The project is currently under development. The sketching pipeline is implemented, while the classification and output generation steps are not yet available.**
+### Usage
+
+```bash
+python downsample.py training_data.tsv testing_data.tsv ground_truth.tsv
+```
+
+### Experiment parameters
+
+Parameters can be modified directly in `downsample.py`.
+
+| Parameter | Default | Description |
+|---|---:|---|
+| `ratios` | 0.1–1.0 | Fraction of reads retained, with a step of 0.1. |
+| `reps` | 5 | Number of repetitions per ratio. |
+| `seed` | 123 | Random seed for reproducibility. |
+
+The sketching parameters `k` and `s` are imported from `classifier.py`
+to ensure consistency between the classifier and downsampling experiments.
+
+### Output files
+
+| File | Description |
+|---|---|
+| `dsamp_preds.tsv` | Classification scores from the last repetition. |
+| `dsamp_train.png` | Classification performance on downsampled training data. |
+| `dsamp_test.png` | Classification performance on downsampled testing data. |
+
+The plots show mean AUC-ROC across repetitions, with a shaded area
+representing one standard deviation above and below the mean.
